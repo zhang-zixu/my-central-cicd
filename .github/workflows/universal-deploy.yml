@@ -1,0 +1,69 @@
+# 中央控制仓：可复用部署工作流
+# 本仓库不自行触发，由各业务项目通过 workflow_call 调用
+
+name: Centrally Managed Deploy
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        description: 项目名称（用于镜像名和容器名）
+        required: true
+        type: string
+    secrets:
+      SERVER_HOST:
+        description: 服务器 IP
+        required: true
+      SERVER_USER:
+        description: SSH 用户名
+        required: true
+      SERVER_KEY:
+        description: SSH 私钥
+        required: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 检出调用方仓库的代码
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 根据 commit message 自动生成 Git Tag
+      - name: Generate Tag
+        uses: mathieudutour/github-tag-action@v6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 登录 GitHub Container Registry
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 构建 Docker 镜像并推送到 GHCR
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/${{ inputs.project_name }}:latest
+
+      # SSH 登录服务器，拉取镜像并部署容器
+      - name: Deploy to Server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_KEY }}
+          script: |
+            IMAGE_NAME=$(echo "ghcr.io/${{ github.repository_owner }}/${{ inputs.project_name }}:latest" | tr '[:upper:]' '[:lower:]')
+            docker pull $IMAGE_NAME
+            docker stop ${{ inputs.project_name }} || true
+            docker rm ${{ inputs.project_name }} || true
+            docker run -d --name ${{ inputs.project_name }} -p 8080:8080 $IMAGE_NAME
