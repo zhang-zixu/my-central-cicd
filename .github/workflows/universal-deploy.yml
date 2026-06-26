@@ -12,17 +12,17 @@ on:
         type: string
     secrets:
       SERVER_HOST:
-        description: 服务器 IP
-        required: true
+        description: 服务器 IP（部署阶段使用，当前已禁用）
+        required: false
       SERVER_USER:
-        description: SSH 用户名
-        required: true
+        description: SSH 用户名（部署阶段使用，当前已禁用）
+        required: false
       SERVER_KEY:
-        description: SSH 私钥
-        required: true
+        description: SSH 私钥（部署阶段使用，当前已禁用）
+        required: false
 
 jobs:
-  build-and-deploy:
+  build-only:
     runs-on: ubuntu-latest
 
     steps:
@@ -54,16 +54,16 @@ jobs:
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/${{ inputs.project_name }}:latest
 
-      # SSH 登录服务器，拉取镜像并部署容器
-      - name: Deploy to Server
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_KEY }}
-          script: |
-            IMAGE_NAME=$(echo "ghcr.io/${{ github.repository_owner }}/${{ inputs.project_name }}:latest" | tr '[:upper:]' '[:lower:]')
-            docker pull $IMAGE_NAME
-            docker stop ${{ inputs.project_name }} || true
-            docker rm ${{ inputs.project_name }} || true
-            docker run -d --name ${{ inputs.project_name }} -p 8080:8080 $IMAGE_NAME
+      # 暂时禁用：SSH 部署到服务器（需要时取消注释即可恢复）
+      # - name: Deploy to Server
+      #   uses: appleboy/ssh-action@v1.0.3
+      #   with:
+      #     host: ${{ secrets.SERVER_HOST }}
+      #     username: ${{ secrets.SERVER_USER }}
+      #     key: ${{ secrets.SERVER_KEY }}
+      #     script: |
+      #       IMAGE_NAME=$(echo "ghcr.io/${{ github.repository_owner }}/${{ inputs.project_name }}:latest" | tr '[:upper:]' '[:lower:]')
+      #       docker pull $IMAGE_NAME
+      #       docker stop ${{ inputs.project_name }} || true
+      #       docker rm ${{ inputs.project_name }} || true
+      #       docker run -d --name ${{ inputs.project_name }} -p 8080:8080 $IMAGE_NAME
