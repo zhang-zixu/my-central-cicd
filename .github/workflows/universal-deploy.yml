@@ -20,7 +20,10 @@ on:
       SERVER_KEY:
         description: SSH 私钥（部署阶段使用，当前已禁用）
         required: false
-
+permissions:
+  contents: write
+  packages: write
+  
 jobs:
   build-only:
     runs-on: ubuntu-latest
